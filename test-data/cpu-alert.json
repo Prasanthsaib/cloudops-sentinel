@@ -1,0 +1,21 @@
+
+{
+  "receiver": "CloudOps-Lab-Notifications",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "CloudOps - CPU Usage High",
+        "severity": "warning",
+        "instance": "ubuntu-cloudops-01:9100"
+      },
+      "annotations": {
+        "summary": "High CPU utilization detected",
+        "description": "CPU utilization has exceeded the configured threshold of 70%."
+      },
+      "startsAt": "2026-11-23T18:00:00Z",
+      "endsAt": "0001-01-01T00:00:00Z"
+    }
+  ]
+}

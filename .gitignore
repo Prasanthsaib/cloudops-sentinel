@@ -1,2 +1,12 @@
 logs/*.log
 logs/*.log
+
+# Generated AI incident reports
+reports/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Local backup copy
+scripts/incident_processor_backup.py
