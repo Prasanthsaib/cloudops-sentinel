@@ -1,177 +1,308 @@
 # CloudOps Sentinel
+### AI-Assisted Infrastructure Monitoring and Incident Analysis
 
-### AI-Assisted Cloud Operations Incident Assistant
+CloudOps Sentinel is a hands-on CloudOps/AIOps learning and portfolio project. It combines Linux health checks, infrastructure observability, threshold-based alerting, incident runbooks, and AI-assisted initial incident analysis in a local lab.
 
-CloudOps Sentinel is a hands-on infrastructure monitoring and incident-detection project built using Linux and Bash scripting.
+> **Project type:** Personal learning and portfolio project
+> **Lab:** Ubuntu 24.04 LTS VM in VirtualBox with a Windows 11 host
+> **Languages:** Bash and Python
+> **Monitoring:** Prometheus, Node Exporter, Grafana
+> **AI:** Ollama with Qwen 2.5 1.5B
+> **CI:** GitHub Actions
 
-The project monitors essential Linux system resources, evaluates configurable health thresholds, identifies abnormal conditions and records timestamped alerts for troubleshooting.
+AI output is advisory. Engineers remain responsible for validating findings and approving operational actions.
 
-**Project status:** Phase 1 — Linux Monitoring and Alert Logging
+---
 
-## Project Objectives
+## 1. Project Objectives
 
-- Monitor Linux infrastructure health.
-- Identify disk, CPU and memory utilization issues.
-- Classify system conditions as OK, WARNING or CRITICAL.
-- Generate timestamped incident alerts.
-- Maintain a version-controlled development workflow.
+- Monitor Linux infrastructure health and identify CPU, memory, disk, and system-load conditions.
+- Collect and visualize infrastructure metrics.
+- Generate alerts when configured thresholds are exceeded.
+- Route alert notifications to a Python webhook receiver.
+- Use a locally hosted language model to assist with initial incident analysis.
+- Compare percentage claims in AI output against values in the source alert payload.
+- Maintain version-controlled scripts, runbooks, and CI validation.
 
-## Current Features
+## 2. Architecture
 
-| Feature | Description |
-|---|---|
-| Disk monitoring | Checks root filesystem utilization |
-| CPU monitoring | Calculates CPU utilization using `/proc/stat` |
-| Memory monitoring | Calculates memory utilization using `/proc/meminfo` |
-| Threshold evaluation | Classifies resource health |
-| Alert logging | Records timestamped WARNING and CRITICAL events |
-| Git integration | Tracks project changes and commits |
+The lab uses two machines on a local network:
 
-## Technology Stack
-
-- Operating System: Ubuntu 24.04 LTS
-- Scripting: Bash
-- Version Control: Git
-- Repository Hosting: GitHub
-- Virtualization: Oracle VirtualBox
-- Development Environment: Windows 11 and PowerShell SSH
-
-## Monitoring Thresholds
-
-### Disk
-
-- OK: Below 80%
-- WARNING: 80–89%
-- CRITICAL: 90% and above
-
-### CPU
-
-- OK: Below 70%
-- WARNING: 70–85%
-- CRITICAL: Above 85%
-
-### Memory
-
-- OK: Below 80%
-- WARNING: 80–89%
-- CRITICAL: 90% and above
-
-## Project Structure
+- **Windows 11 host:** Runs Ollama and the Qwen 2.5 1.5B model.
+- **Ubuntu 24.04 LTS VM:** Runs Linux monitoring, Grafana alerting, the Python webhook receiver, and incident-processing scripts.
 
 ```text
-cloudops-sentinel/
-├── scripts/
-│   └── health_check.sh
-├── logs/
-│   └── alerts.log
-├── .gitignore
-└── README.md
+Ubuntu Linux VM
+    |
+    v
+Node Exporter (9100)
+    |
+    v
+Prometheus (9090)
+    |
+    v
+Grafana dashboards and alert rules
+    |
+    v
+Grafana contact point
+    |
+    v
+Python AI webhook receiver (9101)
+    |
+    v
+Incident processor ------> Ollama API on Windows host (11434)
+    |                                  |
+    |                                  v
+    |                             Qwen 2.5 1.5B
+    |                                  |
+    <----------------------------------+
+    |
+    v
+Percentage evidence validation
+    |
+    v
+Structured JSON incident report
 ```
 
-Generated log files are excluded from Git tracking.
+The Ollama API address is environment-specific and may need updating if the Windows host IP changes.
 
-## Installation and Usage
+## 3. Technology Stack
 
-Clone the repository:
+| Category | Technology |
+|---|---|
+| Operating systems | Ubuntu 24.04 LTS, Windows 11 |
+| Virtualization | Oracle VirtualBox |
+| Scripting | Bash, Python |
+| Metrics exporter | Prometheus Node Exporter |
+| Metrics collection | Prometheus |
+| Dashboards and alerting | Grafana |
+| Local AI runtime | Ollama |
+| Language model | Qwen 2.5 1.5B |
+| Version control | Git |
+| Repository hosting | GitHub |
+| Continuous integration | GitHub Actions |
 
-```bash
-git clone https://github.com/Siddartharjun/cloudops-sentinel.git
-```
+## 4. Linux Infrastructure Monitoring
 
-Navigate to the project:
+The Bash health-check script is `scripts/health_check.sh`. It checks root filesystem utilization, CPU utilization, memory utilization, and system load. It classifies conditions as `OK`, `WARNING`, or `CRITICAL` and records timestamped alerts in `logs/alerts.log`.
 
-```bash
-cd cloudops-sentinel
-```
+### Bash health-check thresholds
 
-Make the script executable:
+| Resource | OK | WARNING | CRITICAL |
+|---|---:|---:|---:|
+| Root disk | Below 80% | 80–89% | 90% and above |
+| CPU | Below 70% | 70–85% | Above 85% |
+| Memory | Below 80% | 80–89% | 90% and above |
+
+These are the Bash script thresholds. Grafana alert rules are configured separately.
+
+Run the check:
 
 ```bash
 chmod +x scripts/health_check.sh
-```
-
-Run the health check:
-
-```bash
 ./scripts/health_check.sh
 ```
 
-View generated alerts:
+View its alert log:
 
 ```bash
 cat logs/alerts.log
 ```
 
-## Incident Alert Examples
+## 5. Monitoring and Observability
 
-```text
-2026-11-08 15:55:18 | WARNING | Root disk usage reached 85%
-2026-11-08 15:55:18 | CRITICAL | Root disk usage reached 95%
+Prometheus collects metrics exposed by Node Exporter. Grafana uses Prometheus as its data source.
+
+| Component | Port |
+|---|---:|
+| Node Exporter | 9100 |
+| Prometheus | 9090 |
+| Grafana | 3000 |
+
+The Grafana dashboard includes CPU, memory, and root disk utilization panels.
+
+### Example PromQL
+
+**CPU utilization**
+
+```promql
+100 * (1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
 ```
 
-These examples represent simulated threshold tests.
+**Memory utilization**
 
-## Development Roadmap
+```promql
+100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+```
 
-- [x] Linux environment setup
-- [x] Initial Bash health-check script
-- [x] Disk utilization monitoring
-- [x] CPU utilization monitoring
-- [x] Memory utilization monitoring
-- [x] Threshold-based health classification
-- [x] Timestamped incident alert logging
-- [x] Git and GitHub integration
-- [ ] Prometheus monitoring integration
-- [ ] Node Exporter integration
-- [ ] Grafana dashboards
-- [ ] Automated alerting and incident runbooks
-- [ ] AI-assisted incident analysis
-- [ ] Terraform infrastructure automation
-- [ ] GitHub Actions CI/CD integration
-- [ ] Hybrid cloud extension using AWS
+**Root disk utilization**
 
-## Future Vision
+```promql
+100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})
+```
 
-CloudOps Sentinel aims to evolve into an AI-assisted cloud operations platform that combines infrastructure monitoring, incident detection, observability and intelligent troubleshooting recommendations.
+## 6. Alerting and Notification Integration
 
-The long-term objective is to help infrastructure engineers identify operational issues faster and make informed troubleshooting decisions.
+Grafana alert rules monitor CPU, memory, and root disk utilization. Configured thresholds are CPU above 70%, memory above 80%, and root disk above 80%.
 
-## Disclaimer
+The Grafana contact point `CloudOps-Lab-Notifications` forwards notifications to the Python AI webhook receiver:
 
-This is a personal learning and portfolio project. It is not connected to any employer's production infrastructure.
+- Endpoint: `/alerts`
+- Port: `9101`
+- Method: `POST`
+- Payload: Grafana alert notification JSON
+
+The receiver accepts notifications and starts background incident processing. The original webhook receiver on port `9099` is retained. Node Exporter continues to use port `9100`.
+
+## 7. AI-Assisted Incident Analysis
+
+The AI workflow uses:
+
+- `scripts/ai_webhook_receiver.py` — receives Grafana notifications.
+- `scripts/incident_processor.py` — extracts alert details and coordinates analysis.
+- Ollama — provides local model inference.
+- Qwen 2.5 1.5B — generates structured troubleshooting analysis.
+
+### Processing workflow
+
+1. The webhook receiver accepts a Grafana alert notification.
+2. The incident processor extracts alert details and context.
+3. The processor sends a prompt to the Ollama API on the Windows host.
+4. Qwen generates structured troubleshooting analysis.
+5. The evidence validator checks percentage claims against the original alert payload.
+6. The processor saves the analysis and validation results as a JSON report under `reports/`.
+
+The analysis can include an incident overview, severity, confirmed facts, possible causes, investigation steps, safe recommendations, recovery verification, and limitations. AI output is advisory and must be reviewed by an engineer.
+
+## 8. Evidence Validation
+
+The evidence validator compares percentage values in AI-generated analysis with percentage values present in the original alert payload.
+
+- **PASS:** No unsupported percentage claims were detected by this check.
+- **FAIL:** One or more percentage claims were not supported by the source payload.
+
+**Limitation:** The validator checks percentage values only. It does not perform complete semantic fact-checking and cannot guarantee that every explanation, suspected cause, command, or recommendation is correct. A PASS result is not proof that the entire AI response is factually correct.
+
+## 9. Continuous Integration with GitHub Actions
+
+The workflow is `.github/workflows/ci.yml`. It runs on pushes to `master` and pull requests targeting `master`, using an Ubuntu GitHub-hosted runner.
+
+Automated checks:
+
+- Bash syntax validation using `bash -n`.
+- Python syntax validation using `python -m py_compile`.
+
+The initial workflow run completed successfully.
+
+## 10. Repository Structure
+
+```text
+cloudops-sentinel/
+├── .github/workflows/ci.yml
+├── runbooks/
+│   ├── cpu-high-usage.md
+│   ├── memory-high-usage.md
+│   └── disk-high-usage.md
+├── scripts/
+│   ├── health_check.sh
+│   ├── ai_webhook_receiver.py
+│   ├── evidence_validator.py
+│   ├── incident_processor.py
+│   ├── memory_stress.py
+│   └── webhook_receiver.py
+├── test-data/cpu-alert.json
+├── .gitignore
+└── README.md
+```
+
+Generated logs, AI incident reports, Python cache files, and the local incident-processor backup are excluded from Git tracking.
+
+## 11. Prerequisites and Lab Setup
+
+### Prerequisites
+
+- Ubuntu 24.04 LTS VM, Python 3, Bash, and Git.
+- Prometheus, Node Exporter, and Grafana.
+- Windows 11 host with Ollama installed and the Qwen 2.5 1.5B model available.
+- Local network connectivity between Ubuntu and Windows.
+
+### Clone the repository
+
+```bash
+git clone https://github.com/Siddartharjun/cloudops-sentinel.git
+cd cloudops-sentinel
+```
+
+### Run the Linux health check
+
+```bash
+chmod +x scripts/health_check.sh
+./scripts/health_check.sh
+```
+
+### AI integration configuration
+
+The incident processor calls the Ollama API on the Windows host. Confirm the host's current LAN IP and that Ollama is running and reachable from Ubuntu before testing AI processing. The API address is configured in the incident-processing script and may need to be updated if the host IP changes.
+
+The AI webhook receiver listens on port `9101` and is managed in this lab by the `cloudops-ai-webhook` systemd service. Useful Ubuntu checks:
+
+```bash
+sudo systemctl status cloudops-ai-webhook --no-pager
+sudo ss -ltnp | grep ':9101'
+sudo journalctl -u cloudops-ai-webhook -n 30 --no-pager
+```
+
+The monitoring services must also be running for the complete monitoring-to-alert workflow.
+
+## 12. Runbooks and Incident Investigation
+
+The `runbooks/` directory contains operational guidance for:
+
+- `cpu-high-usage.md`
+- `memory-high-usage.md`
+- `disk-high-usage.md`
+
+AI recommendations should be compared with the relevant runbook and actual environment before action is taken.
+
+## 13. Testing and Validation
+
+Validation performed during development included:
+
+- Running the Bash health check and reviewing timestamped alert logs.
+- Confirming Prometheus can scrape Node Exporter.
+- Configuring Grafana dashboards and alert rules.
+- Sending a sample Grafana-style payload to the AI webhook receiver.
+- Confirming the receiver accepts the request and the incident processor generates a JSON report.
+- Confirming GitHub Actions passes Bash and Python syntax checks.
+
+**Outstanding validation:** A generic Grafana test notification and a direct simulated webhook request were successfully processed. Actual delivery of a real CPU alert firing and recovery notification through Grafana after the systemd service was enabled has not yet been conclusively verified. Keep this as a final end-to-end test item; do not claim it is complete until tested.
+
+## 14. Limitations and Future Enhancements
+
+### Current limitations
+
+- This is a local learning lab, not a production deployment.
+- The small AI model may produce incomplete or inaccurate analysis.
+- Evidence validation checks percentage claims only; it is not comprehensive fact verification.
+- AI recommendations are not executed autonomously.
+- Ollama depends on the Windows host being available on the local network.
+- Real Grafana firing and recovery notification delivery still requires end-to-end verification.
+
+### Future enhancements
+
+- Complete end-to-end validation of Grafana firing and recovery notifications.
+- Improve evidence validation beyond percentage matching.
+- Add structured application and system log context.
+- Add automated tests for Python processing and webhook handling.
+- Add optional Terraform-based cloud infrastructure, with explicit cost controls.
+- Explore additional observability and AIOps integrations.
+
+The current project does not require paid AWS infrastructure.
+
+## 15. Project Disclaimer
+
+CloudOps Sentinel is a personal learning and portfolio project. It is not connected to any employer's or client's production infrastructure. It demonstrates monitoring, alerting, incident investigation, and AI-assisted operational support. It does not replace engineering judgement, approved runbooks, change management, or production incident procedures.
 
 ---
 
-**Built as a hands-on CloudOps and AIops learning project.**
-
-## Phase 2 & 3: Monitoring, Observability and Alerting
-
-### Monitoring Stack
-- **Prometheus:** Collects infrastructure metrics.
-- **Node Exporter:** Exposes Linux system metrics.
-- **Grafana:** Visualizes infrastructure health through dashboards.
-
-### Infrastructure Metrics
-- CPU utilization
-- Memory utilization
-- Root disk utilization
-
-### Alert Rules
-| Alert | Threshold |
-|---|---:|
-| CPU Usage High | Above 70% |
-| Memory Usage High | Above 80% |
-| Root Disk Usage High | Above 80% |
-
-All alert rules are evaluated every minute with a one-minute pending period.
-
-### Notification Integration
-- Grafana Webhook Contact Point
-- Python HTTP webhook receiver
-- Incoming notifications recorded in `logs/webhook.log`
-
-### Validation Completed
-- Successfully tested Grafana webhook delivery.
-- Successfully triggered the root disk alert using a temporary 50% threshold.
-- Verified alert firing and recovery.
-- Restored the original disk threshold to 80%.
+**CloudOps Sentinel — Observe. Analyze. Assist. Accelerate.**
