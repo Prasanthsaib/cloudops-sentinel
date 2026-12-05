@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Configuration
-OLLAMA_URL = "http://192.168.1.7:11434/api/generate"
+OLLAMA_URL = "http://192.168.1.23:11434/api/generate"
 MODEL = "qwen2.5:1.5b"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -65,6 +65,19 @@ Evidence rules:
 7. Never recommend destructive commands.
 8. Never claim remediation has been performed.
 9. Mention missing information and limitations.
+10. Never treat an alert threshold as an actual measured value.
+11. Use only measurements explicitly present in the alert payload.
+12. If actual measurements are missing, clearly state that they are unavailable.
+13. Do not invent severity, root causes, system changes or recovery actions.
+14. Treat possible causes as hypotheses, not confirmed facts.
+15. For resolved alerts, do not claim the root cause is fixed unless evidence confirms it.
+16. Recommend diagnostic commands relevant to the affected resource.
+17. Never recommend rebooting or deleting files without evidence and explicit human approval.
+18. Ensure every recommendation is safe, specific and supported by available evidence.
+19. Never recommend increasing CPU or memory allocation without measured evidence.
+20. Prefer read-only diagnostic commands such as top, ps, free -h and df -h before suggesting changes.
+21. A resolved alert confirms the alert condition cleared; it does not prove the root cause was fixed.
+22. Never state that an incident is resolved or recovered unless the incoming alert status or monitoring evidence supports it.
 
 Return valid JSON only.
 """
