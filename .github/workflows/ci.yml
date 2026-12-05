@@ -35,3 +35,5 @@ jobs:
 
       - name: Validation complete
         run: echo "CloudOps Sentinel syntax checks passed."
+      - name: Run evidence validator tests
+        run: python -m unittest discover -s tests -v
