@@ -66,6 +66,14 @@ Structured JSON incident report
 
 The Ollama API address is environment-specific and may need updating if the Windows host IP changes.
 
+### Network communication and outputs
+
+- Grafana sends alerts to the webhook on `127.0.0.1:9101`.
+- The Ubuntu incident processor communicates with Ollama on the Windows host at port `11434`.
+- The evidence validator checks percentage claims and flags cases requiring engineer review.
+- Incident reports are saved under `reports/`; webhook activity is logged under `logs/`.
+- The Windows host IP may change when the local network assigns a new address.
+
 ## 3. Technology Stack
 
 | Category | Technology |
@@ -240,9 +248,14 @@ chmod +x scripts/health_check.sh
 ./scripts/health_check.sh
 ```
 
+### Python dependencies
+
+The project scripts use Python standard-library modules only. No third-party pip packages or `requirements.txt` installation is currently needed.
+
 ### AI integration configuration
 
-The incident processor calls the Ollama API on the Windows host. Confirm the host's current LAN IP and that Ollama is running and reachable from Ubuntu before testing AI processing. The API address is configured in the incident-processing script and may need to be updated if the host IP changes.
+
+The incident processor calls the Ollama API on the Windows host. Update the `OLLAMA_URL` constant in `scripts/incident_processor.py` to use your Windows host's current LAN IP, for example `http://<WINDOWS_HOST_IP>:11434/api/generate`. Do not use the Ubuntu VM IP here. Confirm that Ollama is running, the `qwen2.5:1.5b` model is available, and the API is reachable from Ubuntu before testing AI processing.
 
 The AI webhook receiver listens on port `9101` and is managed in this lab by the `cloudops-ai-webhook` systemd service. Useful Ubuntu checks:
 
@@ -273,9 +286,11 @@ Validation performed during development included:
 - Configuring Grafana dashboards and alert rules.
 - Sending a sample Grafana-style payload to the AI webhook receiver.
 - Confirming the receiver accepts the request and the incident processor generates a JSON report.
-- Confirming GitHub Actions passes Bash and Python syntax checks.
+- Confirming GitHub Actions passes Bash and Python syntax checks and the unit test suite.
+- Hardening the webhook systemd service with restricted privileges, filesystem protections and a localhost-only listener.
+- Confirming generated incident reports have owner-only file permissions.
 
-**Outstanding validation:** A generic Grafana test notification and a direct simulated webhook request were successfully processed. Actual delivery of a real CPU alert firing and recovery notification through Grafana after the systemd service was enabled has not yet been conclusively verified. Keep this as a final end-to-end test item; do not claim it is complete until tested.
+**Validation results:** CPU, memory and disk alert firing and recovery scenarios were tested during development. The webhook accepted simulated alert payloads and generated structured JSON incident reports. Following systemd hardening, the webhook was restarted, returned HTTP 200 for a live test request, and generated a new incident report. GitHub Actions CI completed successfully, including Bash and Python validation and unit tests.
 
 ## 14. Limitations and Future Enhancements
 
@@ -286,14 +301,14 @@ Validation performed during development included:
 - Evidence validation checks percentage claims only; it is not comprehensive fact verification.
 - AI recommendations are not executed autonomously.
 - Ollama depends on the Windows host being available on the local network.
-- Real Grafana firing and recovery notification delivery still requires end-to-end verification.
+- The latest post-hardening test verified direct webhook delivery; a fresh Grafana-to-webhook firing and recovery test after the hardening change remains a useful additional check.
 
 ### Future enhancements
 
-- Complete end-to-end validation of Grafana firing and recovery notifications.
+- Repeat Grafana firing and recovery tests after service hardening.
 - Improve evidence validation beyond percentage matching.
 - Add structured application and system log context.
-- Add automated tests for Python processing and webhook handling.
+- Expand automated tests to cover additional webhook and incident-processing scenarios.
 - Add optional Terraform-based cloud infrastructure, with explicit cost controls.
 - Explore additional observability and AIOps integrations.
 
