@@ -72,7 +72,7 @@ class AIWebhookHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("0.0.0.0", 9101), AIWebhookHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", 9101), AIWebhookHandler)
 
     print("CloudOps Sentinel AI webhook receiver running on port 9101...")
     server.serve_forever()

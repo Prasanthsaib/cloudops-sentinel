@@ -108,12 +108,81 @@ def extract_percentages(text):
     return set(re.findall(r"\b\d+(?:\.\d+)?%", text))
 
 
-def validate_evidence(source_payload, ai_analysis):
-    """Compare AI percentage claims against the original alert payload."""
+def extract_source_evidence(payload):
+    """Separate threshold percentages from explicitly identified measurements."""
 
-    source_percentages = extract_percentages(
-        json.dumps(source_payload)
+    threshold_percentages = set()
+    measured_percentages = set()
+    source_percentages = set()
+
+    measurement_fields = {
+        "measured_value",
+        "metric_value",
+        "current_value",
+        "cpu_usage_percent",
+        "memory_usage_percent",
+        "disk_usage_percent",
+        "measured_percentage",
+        "measurement"
+    }
+
+    threshold_words = (
+        "threshold",
+        "configured limit",
+        "alert limit",
+        "above",
+        "below",
+        "exceeded the configured"
     )
+
+    def inspect(value, parent_key=""):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                inspect(item, str(key).lower())
+
+        elif isinstance(value, list):
+            for item in value:
+                inspect(item, parent_key)
+
+        elif isinstance(value, str):
+            percentages = extract_percentages(value)
+            source_percentages.update(percentages)
+
+            if any(word in value.lower() for word in threshold_words):
+                threshold_percentages.update(percentages)
+
+            if parent_key in measurement_fields:
+                measured_percentages.update(percentages)
+
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            if parent_key in {
+                "cpu_usage_percent",
+                "memory_usage_percent",
+                "disk_usage_percent",
+                "measured_percentage",
+                "measured_percent"
+            }:
+                percentage = f"{value:g}%"
+                source_percentages.add(percentage)
+                measured_percentages.add(percentage)
+
+    inspect(payload)
+
+    return {
+        "source_percentages": source_percentages,
+        "threshold_percentages": threshold_percentages,
+        "measured_percentages": measured_percentages
+    }
+
+
+def validate_evidence(source_payload, ai_analysis):
+    """Validate AI percentage claims against source evidence."""
+
+    evidence = extract_source_evidence(source_payload)
+
+    source_percentages = evidence["source_percentages"]
+    threshold_percentages = evidence["threshold_percentages"]
+    measured_percentages = evidence["measured_percentages"]
 
     ai_percentages = extract_percentages(
         json.dumps(ai_analysis)
@@ -121,23 +190,61 @@ def validate_evidence(source_payload, ai_analysis):
 
     unsupported = sorted(ai_percentages - source_percentages)
 
+    unsupported_measurements = sorted(
+        ai_percentages - threshold_percentages - measured_percentages
+    )
+
+    measurement_available = bool(measured_percentages)
+
+    engineer_review_required = (
+        bool(unsupported) or not measurement_available
+    )
+
+    validation_status = (
+        "WARNING" if engineer_review_required else "PASS"
+    )
+
+    if unsupported:
+        note = (
+            "Unsupported percentage claims detected. "
+            "Engineer review required."
+        )
+    elif not measurement_available:
+        note = (
+            "No explicitly identified actual measurements found. "
+            "Threshold percentages must not be treated as measurements. "
+            "Engineer review required."
+        )
+    else:
+        note = (
+            "Percentage claims are supported by source evidence. "
+            "This does not establish full factual accuracy."
+        )
+
     return {
-        "validation_status": "PASS" if not unsupported else "WARNING",
-        "check_performed": "Percentage claims compared against source payload",
+        "validation_status": validation_status,
+        "check_performed": (
+            "Threshold and explicitly identified measurement "
+            "percentages compared against AI claims"
+        ),
         "source_percentages": sorted(source_percentages),
+        "threshold_percentages": sorted(threshold_percentages),
+        "measured_percentages": sorted(measured_percentages),
+        "measurement_data_available": measurement_available,
         "ai_report_percentages": sorted(ai_percentages),
         "unsupported_percentage_claims": unsupported,
-        "engineer_review_required": bool(unsupported),
-        "note": (
-            "No unsupported percentage claims detected by this check."
-            if not unsupported else
-            "Unsupported percentage claims detected. Engineer review required."
-        ),
+        "unsupported_measurement_claims": unsupported_measurements,
+        "engineer_review_required": engineer_review_required,
+        "note": note,
         "limitations": (
-            "This is a basic percentage check. It does not verify every "
-            "factual statement, diagnosis, command or recommendation."
+            "This validator checks percentage evidence only. "
+            "It does not verify every factual statement, diagnosis, "
+            "command, recommendation or semantic claim. "
+            "Explicitly identified measurement fields must be "
+            "provided by the source payload."
         )
     }
+
 
 
 def process_alert(payload):
